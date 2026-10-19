@@ -96,8 +96,16 @@ function restore(serialized) {
   canvas.height = clampInt(savedCanvas.height || 720, 64, 8192);
   state.background = savedCanvas.background || "#ffffff";
   state.transparent = Boolean(savedCanvas.transparent);
-  state.objects = Array.isArray(data.objects) ? data.objects : [];
-  state.selectedId = data.selectedId || null;
+  state.objects = Array.isArray(data.objects)
+    ? data.objects.map((object, index) => {
+      const clean = sanitizeObject(object);
+      if (!clean) {
+        console.warn(`Daublet: skipped invalid layer at index ${index}`, object);
+      }
+      return clean;
+    }).filter(Boolean)
+    : [];
+  state.selectedId = typeof data.selectedId === "string" ? data.selectedId : null;
   nextId = state.objects.reduce((max, object) => {
     const numeric = Number(String(object.id || "").replace(/\D/g, ""));
     return Number.isFinite(numeric) ? Math.max(max, numeric) : max;
@@ -105,6 +113,76 @@ function restore(serialized) {
   preloadImages();
   syncControlsFromState();
   render();
+}
+
+const OBJECT_TYPES = new Set(["path", "rect", "ellipse", "line", "arrow", "text", "image"]);
+
+function finiteNumber(value, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+// Rebuild a layer from untrusted project data, keeping only known fields with
+// sane types. Returns null when the layer cannot be drawn safely.
+function sanitizeObject(raw) {
+  if (!raw || typeof raw !== "object" || !OBJECT_TYPES.has(raw.type)) {
+    return null;
+  }
+  const object = {
+    id: typeof raw.id === "string" && raw.id ? raw.id : uid(),
+    type: raw.type,
+    visible: raw.visible !== false,
+    locked: raw.locked === true,
+    stroke: typeof raw.stroke === "string" ? raw.stroke : state.style.stroke,
+    fill: typeof raw.fill === "string" ? raw.fill : "transparent",
+    strokeWidth: clamp(finiteNumber(raw.strokeWidth, state.style.strokeWidth), 0, 512),
+    opacity: clamp(finiteNumber(raw.opacity, 1), 0, 1)
+  };
+  if (typeof raw.name === "string") {
+    object.name = raw.name;
+  }
+  const box = () => ["x", "y", "w", "h"].every((key) => Number.isFinite(Number(raw[key])));
+  if (raw.type === "path") {
+    if (!Array.isArray(raw.points)) {
+      return null;
+    }
+    object.points = raw.points
+      .filter((point) => point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y)))
+      .map((point) => ({ x: Number(point.x), y: Number(point.y) }));
+    if (!object.points.length) {
+      return null;
+    }
+    object.erase = raw.erase === true;
+  } else if (raw.type === "rect" || raw.type === "ellipse") {
+    if (!box()) {
+      return null;
+    }
+    Object.assign(object, { x: Number(raw.x), y: Number(raw.y), w: Number(raw.w), h: Number(raw.h) });
+  } else if (raw.type === "image") {
+    // Only embedded data URLs: a remote src would be fetched by the browser and
+    // taint the canvas, which silently breaks PNG export.
+    if (!box() || typeof raw.src !== "string" || !/^data:image\/[a-z0-9.+-]+[;,]/i.test(raw.src)) {
+      return null;
+    }
+    Object.assign(object, { src: raw.src, x: Number(raw.x), y: Number(raw.y), w: Number(raw.w), h: Number(raw.h) });
+  } else if (raw.type === "line" || raw.type === "arrow") {
+    if (!["x1", "y1", "x2", "y2"].every((key) => Number.isFinite(Number(raw[key])))) {
+      return null;
+    }
+    Object.assign(object, { x1: Number(raw.x1), y1: Number(raw.y1), x2: Number(raw.x2), y2: Number(raw.y2) });
+  } else if (raw.type === "text") {
+    if (typeof raw.text !== "string" || !Number.isFinite(Number(raw.x)) || !Number.isFinite(Number(raw.y))) {
+      return null;
+    }
+    Object.assign(object, {
+      text: raw.text,
+      x: Number(raw.x),
+      y: Number(raw.y),
+      fontSize: clamp(finiteNumber(raw.fontSize, state.style.fontSize), 8, 240),
+      fontFamily: typeof raw.fontFamily === "string" ? raw.fontFamily : state.style.fontFamily
+    });
+  }
+  return object;
 }
 
 function pushHistory() {
