@@ -6,7 +6,7 @@ summary = "Standalone image composition application represented in LinuxMice as 
 component_type = "catalog"
 standalone = true
 platforms = ["linux-desktop"]
-documentation = "https://docs.katteke.com/products/daublet/"
+documentation = "https://github.com/mmdmcy/daublet"
 
 [installation]
 package = "daublet"
