@@ -1,51 +1,38 @@
 # Daublet
 
-Daublet is a lightweight local paint app for quick annotations, simple shapes,
-text, and movable image layers. It is a static web app with no third-party
-runtime dependencies.
+Local paint app in the browser: images as movable layers, brush and eraser, shapes, arrows and text, export to PNG, JPEG or WebP.
 
-The name comes from "daub": to apply or smear paint. The `-let` ending keeps it
-small and tool-like, matching the goal of a lean local editor.
+A static web page with no dependencies and no build step; it runs from `index.html`.
 
-## Features
 
-- Import images as movable, resizable layers.
-- Draw brush and eraser strokes.
-- Add rectangles, ellipses, lines, arrows, and text.
-- Reorder, hide, lock, duplicate, and delete layers.
-- Save editable `.daublet.json` project files.
-- Export flattened PNG, JPEG, or WebP images.
-- Runs locally by opening `index.html`.
+## Layout
 
-## Run
+- `index.html`, `styles.css`: The page.
+- `app.js`: Everything else: layers, tools, project files, export.
+- `docs/`: [Architecture](docs/architecture.md), [product vision](docs/product-vision.md).
+- `linuxmice-component.toml`: Catalog entry for lmice; Daublet does not need lmice.
 
-Open `index.html` in a modern desktop browser.
 
-Optional local server for browser testing:
+## Status
+
+| Check                 | Y/N |
+|-----------------------|-----|
+| `node --check app.js` | Y   |
+| Automated UI tests    | N   |
+
+Layers can be reordered, hidden, locked, duplicated and deleted.
+Projects save as editable `.daublet.json` files.
+
+
+## Use
+
+Open `index.html` in a desktop browser, or serve the folder:
 
 ```sh
 python3 -m http.server 8000
 ```
 
-Then open `http://localhost:8000`.
 
-## Test
+## License
 
-There is no build step. For a quick syntax check:
-
-```sh
-node --check app.js
-```
-
-If Node.js is not installed, open `index.html` and exercise import, shape,
-text, project save/open, and export manually.
-
-`linuxmice-component.toml` provides optional catalog metadata only. Daublet has
-no LinuxMice runtime dependency, health service, shared identity requirement,
-or shared database.
-
-## Repository Status
-
-This repo is intended to be public/open source. Do not commit private host
-names, private IPs, tokens, passwords, local runtime state, or machine-specific
-agent notes.
+MIT, see [LICENSE](LICENSE).
